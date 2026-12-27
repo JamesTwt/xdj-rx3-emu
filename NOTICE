@@ -20,6 +20,9 @@ THIRD-PARTY CODE IN THIS REPOSITORY
   shims/third_party/nanocodium/    from nanocodium/xdj-rx3-emu, Copyright (c) 2026 Nano Node, MIT License (LICENSE in that folder), with
                                    changes. The method of the stand-ins in engine/provision.py comes from the same project.
 
+  shims/third_party/rx3-toolkit/   live stems, from Tratosca/rx3-toolkit, Mozilla Public License 2.0 (LICENSE in that folder), with one
+                                   change (SOURCE.txt).
+
 THIRD-PARTY SOFTWARE IN THE INSTALLERS
   Ubuntu 24.04 packages (Python, Pillow, cryptography, bindfs, GNU userland and others), each under its own licence, in the engine's
       /usr/share/doc/<package>/copyright. The list with versions is /usr/share/doc/packages.txt; the sources are at

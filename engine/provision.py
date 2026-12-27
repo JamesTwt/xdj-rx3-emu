@@ -285,6 +285,10 @@ def dress(root, data, lib):
     for name in ("rx3shim.so", "rx3-boot.so"):               # a new file and a rename: qemu may still be reading the old one
         shutil.copyfile(os.path.join(lib, name), os.path.join(root, "lib", name + ".new"))
         os.replace(os.path.join(root, "lib", name + ".new"), os.path.join(root, "lib", name))
+    shutil.copyfile(os.path.join(lib, "librx3_core.so"), os.path.join(root, "lib/librx3_core.so.new"))
+    os.replace(os.path.join(root, "lib/librx3_core.so.new"), os.path.join(root, "lib/librx3_core.so"))
+    for f in os.listdir(os.path.join(lib, "stems-assets")):      # button pictures, where the stems code looks for them
+        shutil.copyfile(os.path.join(lib, "stems-assets", f), os.path.join(root, "root/pdj", "rx3-" + f))
     if not run("patch-player.py", os.path.join(root, "root/pdj/rbp"), os.path.join(lib, "rx3-clock.bin"), os.path.join(root, "root/pdj/rbp-pi.new")):
         raise SetupError("version", "the player is not the one expected")
     os.replace(os.path.join(root, "root/pdj/rbp-pi.new"), os.path.join(root, "root/pdj/rbp-pi"))

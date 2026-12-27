@@ -2,7 +2,7 @@
 # next to the launcher on Linux and into a disk image on macOS; nobody runs it with Docker, which is only used to build it.
 #   docker buildx build -f engine/Dockerfile --platform linux/amd64 --output type=tar,dest=engine-amd64.tar .
 FROM --platform=$BUILDPLATFORM ubuntu:24.04 AS arm
-RUN apt-get update && apt-get install -y --no-install-recommends gcc-arm-linux-gnueabi libc6-dev-armel-cross
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-arm-linux-gnueabi libc6-dev-armel-cross clang lld
 COPY shims /src/shims
 COPY bridge/rx3rt.c /src/bridge/
 COPY engine/build-shims.sh /src/engine/

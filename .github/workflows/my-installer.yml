@@ -1,0 +1,33 @@
+name: my installer
+on:
+  workflow_dispatch:
+    inputs:
+      name: { description: "Name of the program", required: true, default: "My Deck" }
+permissions: { contents: read }
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: |
+          mkdir out
+          id="$(cat VERSION)-${GITHUB_SHA::12}"
+          docker buildx build -f engine/Dockerfile --platform linux/amd64 --build-arg RX3_ID=$id --target engine --output type=tar,dest=engine.tar .
+          gzip -9 < engine.tar > out/engine.tar.gz; echo -n $id > out/engine.id
+      - uses: actions/upload-artifact@v4
+        with: { name: engine, path: out, retention-days: 1 }
+  windows:
+    needs: engine
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: engine, path: files }
+      - run: python -m pip install --quiet pillow
+      - run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - env: { APP_NAME: "${{ inputs.name }}" }
+        run: python tools/rename.py "$env:APP_NAME"
+      - run: windows\build.ps1 -Engine files\engine.tar.gz -Id (Get-Content files\engine.id) -Installer
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: dist/*.exe }

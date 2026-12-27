@@ -243,7 +243,7 @@
 </div></aside>
 <aside class="side" id="p-set"><header><h2>Settings</h2></header><div class="body">
   <label class="opt"><div>One color for each hot cue<span>This is HOT CUE COLOR in the UTILITY menu. When off, new hot cues are all green.</span></div><input type="checkbox" class="switch" id="o-hc" disabled></label>
-  <label class="opt"><div>3-band waveform<span>Every USB drive you insert starts with the 3BAND waveform. SHORTCUT on the console changes it at any time. When off, the drive’s own setting is used.</span></div><input type="checkbox" class="switch" id="o-wv" disabled></label>
+  <label class="opt"><div>Waveform color<span>Every USB drive you insert starts with this. SHORTCUT on the console changes it at any time.</span></div><select id="o-wv" disabled><option value="3band">3BAND</option><option value="rgb">RGB</option><option value="stick">Drive’s own</option></select></label>
   <label class="opt"><div>Hot cues without waiting<span>Turns QUANTIZE off on both decks at start-up. With QUANTIZE on, a hot cue pressed during playback starts on the next beat; the button on the console turns it back on at any time.</span></div><input type="checkbox" class="switch" id="o-qz" disabled></label>
   <label class="opt"><div>Direct sound<span>The lowest delay: the sound card belongs to the console alone and other apps are silent while its sound is on. When off, the card is shared and the delay is a little longer.</span><span id="o-di-now"></span></div><input type="checkbox" class="switch" id="o-di" disabled></label>
   <label class="opt"><div>Sound on at start-up<span>When off, it starts when you press the volume icon.</span></div><input type="checkbox" class="switch" id="o-au"></label>
@@ -1201,10 +1201,10 @@ setInterval(() => { if ($("#p-log").classList.contains("open")) readLog(); }, 15
 // ---- impostazioni
 async function readSettings() {
   try { const o = await (await fetch("/api/settings")).json(), c = $("#o-hc"); c.disabled = o.hotcue_color === null; c.checked = !!o.hotcue_color; $("#o-qz").disabled = o.quantize_off === undefined; $("#o-qz").checked = !!o.quantize_off;
-    $("#o-wv").disabled = o.wave_3band === undefined; $("#o-wv").checked = !!o.wave_3band; } catch { for (const i of ["#o-hc", "#o-qz", "#o-wv"]) $(i).disabled = true; }
+    $("#o-wv").disabled = !o.wave; $("#o-wv").value = o.wave || "3band"; } catch { for (const i of ["#o-hc", "#o-qz", "#o-wv"]) $(i).disabled = true; }
 }
 $("#o-qz").addEventListener("change", e => post("/api/settings", { quantize_off: e.target.checked }));
-$("#o-wv").addEventListener("change", e => post("/api/settings", { wave_3band: e.target.checked }));
+$("#o-wv").addEventListener("change", e => post("/api/settings", { wave: e.target.value }));
 $("#o-hc").addEventListener("change", e => post("/api/settings", { hotcue_color: e.target.checked }));
 $("#o-au").checked = prefs.audio !== false; $("#o-au").addEventListener("change", e => { prefs.audio = e.target.checked; savePrefs(); });
 
@@ -1409,5 +1409,6 @@ setInterval(() => {
   m("m-snd", snd > 90, soundOn && powered ? `${TR("Sound")} <b>${it(snd, snd && snd < 20 ? 1 : 0)}</b> ms` : "Sound off");
 }, 1000);
 </script>
+<script src="/midi-sb2.js"></script>
 </body>
 </html>

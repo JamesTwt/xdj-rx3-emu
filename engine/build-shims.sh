@@ -10,6 +10,12 @@ SHIM=(-shared -fPIC -O2 -fomit-frame-pointer -fno-builtin -nostdlib -Wall)
 # LD_PRELOAD of the player
 "$CC" -c -fPIC -O2 -fomit-frame-pointer -fno-builtin -march=armv7-a -marm -mfpu=neon -mfloat-abi=softfp -Wall -o "$T/blit.o" "$S/rx3-blit.c"
 "$CC" "${SHIM[@]}" -o "$OUT/rx3shim.so" "$S"/rx3-{dev,pcm,panel,perf,frame,inode}.c "$S"/third_party/nanocodium/{wsl-shim,g2d-shim}.c "$T/blit.o"
+# Live stems (third_party/rx3-toolkit): the flags of that project's Makefile
+TK="$S/third_party/rx3-toolkit"
+clang --target=arm-linux-gnueabi -march=armv7-a -marm -mfloat-abi=softfp -mfpu=neon -fPIC -fno-stack-protector \
+  -fno-builtin-memcmp -fno-builtin-bcmp -fvisibility=hidden -O2 -fuse-ld=lld -shared -nostdlib -Wl,--hash-style=sysv -Wl,--build-id=none \
+  -isystem /usr/arm-linux-gnueabi/include -o "$OUT/librx3_core.so" "$TK/core/rx3_core_hook.c" "$TK"/core/*/*.c "$TK"/stems/*.c
+rm -rf "$OUT/stems-assets"; cp -r "$TK/assets" "$OUT/stems-assets"
 # LD_PRELOAD of the firmware's boot animation
 "$CC" "${SHIM[@]}" -o "$OUT/rx3-boot.so" "$S/rx3-boot.c"
 # Code that patch-player.py puts inside the player: it must not need relocation

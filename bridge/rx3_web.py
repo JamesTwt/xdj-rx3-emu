@@ -24,7 +24,7 @@ It runs in the engine (engine/run.sh), next to the chroot made from the firmware
   GET  /api/drives      what can be inserted: the computer's USB drives and the folders USB1/USB2 (JSON)
   POST /api/usb         {slot: 1|2, action: "insert"|"eject", source: "folder"|"pc:F"}
   POST /api/pc/sync     only for windows/pc-drives.ps1, the helper on Windows that lists and attaches the USB drives
-  POST /api/settings    {hotcue_color, quantize_off, wave_3band: true|false}  the console's options (GET: as they are now)
+  POST /api/settings    {hotcue_color, quantize_off, wave: "3band"|"rgb"|"stick"}  the console's options (GET: as they are now)
   POST /api/restart     starts the player again
   POST /api/power       {"on": true|false}: the console's switch
   POST /api/shutdown    ejects everything; status "leaving" says when it is done
@@ -786,7 +786,7 @@ class Settings:
                     if "hotcuecolor=" in text and text.endswith("\n"):
                         out = text.split("hotcuecolor=", 1)[1][:1] == "1"
                         break
-            return {"hotcue_color": out, "quantize_off": not os.path.exists(self.keep_q), "wave_3band": not os.path.exists(self.keep_w)}
+            return {"hotcue_color": out, "quantize_off": not os.path.exists(self.keep_q), "wave": self.wave()}
 
     def set_hotcue(self, on):
         return self.control.key(0xFFFD, 0, 0, 1 if on else 0)
@@ -802,19 +802,29 @@ class Settings:
             f.write("scelto dalla console\n")
         return True
 
-    def set_wave(self, on):
-        """The colour the waveform of inserted drives starts with: 3BAND, or the one chosen on the drive (usually BLUE). It can always be
-        changed from the console's SHORTCUT."""
-        if on:
+    WAVES = {"3band": 4, "rgb": 3, "stick": 0}         # the numbers of the firmware; 0 = leave the drive's own
+
+    def wave(self):
+        try:
+            with open(self.keep_w, encoding="utf-8") as f:
+                return "rgb" if f.read().strip() == "rgb" else "stick"
+        except OSError:
+            return "3band"
+
+    def set_wave(self, name):
+        """The colour the waveform of inserted drives starts with. It can always be changed from the console's SHORTCUT."""
+        if name not in self.WAVES:
+            raise ValueError("wave: 3band, rgb or stick")
+        if name == "3band":
             if os.path.exists(self.keep_w):
                 os.unlink(self.keep_w)
         else:
-            with open(self.keep_w, "w") as f:
-                f.write("scelto dalla console\n")
-        return self.control.key(0xFFFB, 0, 0, 4 if on else 0)
+            with open(self.keep_w, "w", encoding="utf-8") as f:
+                f.write(name + "\n")
+        return self.control.key(0xFFFB, 0, 0, self.WAVES[name])
 
     def at_start(self):
-        self.control.key(0xFFFB, 0, 0, 0 if os.path.exists(self.keep_w) else 4)
+        self.control.key(0xFFFB, 0, 0, self.WAVES[self.wave()])
         if not os.path.exists(self.keep_q):
             self.control.key(0xFFFC, 0, 0, 0)
 
@@ -1088,7 +1098,7 @@ class UsbStick:
             rel = os.path.relpath(base, self.src)
             pioneer = rel.split(os.sep)[0] == "PIONEER"    # export rekordbox: tutto
             for f in sorted(files):
-                if pioneer or f.lower().endswith(AUDIO_EXT):
+                if pioneer or f.lower().endswith(AUDIO_EXT + (".rx3stem",)):
                     out.append((os.path.join(base, f), os.path.normpath(os.path.join(rel, f))))
         return out
 
@@ -1562,6 +1572,19 @@ class Boot:
                 pass
 
 
+def stems_env(chroot):
+    """What the player is started with: the stand-ins and, unless /etc/rx3-emu-nostems exists, live stems (rx3-toolkit).
+    The stem files are read from RX3_STEMS on the drive in USB1."""
+    if not os.path.exists(os.path.join(chroot, "lib/librx3_core.so")) or os.path.exists(os.path.join(chroot, "etc/rx3-emu-nostems")):
+        return "LD_PRELOAD=/lib/rx3shim.so"
+    env = ["LD_PRELOAD=/lib/rx3shim.so:/lib/librx3_core.so", "RX3_RUNTIME_MODULE_SET='core stems|'",
+           "RX3_STEMS_DIR=/media/usb1/sda1/RX3_STEMS", "RX3_ACTIVE_MODULES=1", "RX3_TOOLKIT_VERSION=emu"]
+    for name in ("status-none-selected", "stems-tab-selected", "stems-tab-none", "single-stems-none", "single-stems-selected"):
+        key = name.upper().replace("-", "_")
+        env += [f"RX3_TAB_DARK_{key}=/root/pdj/rx3-{name}.rgb565", f"RX3_TAB_LIGHT_{key}=/root/pdj/rx3-{name}-light.rgb565"]
+    return " ".join(env)
+
+
 class Player:
     """Starts, stops and watches the player in the chroot. The kernel runs the ARM programs with qemu through binfmt_misc (ArmLoader): all the
     threads run free, and the audio thread keeps up with real time."""
@@ -1586,7 +1609,7 @@ class Player:
             print(f"player waiting for gdb on port {int(gdb)}", flush=True)
         self._prepare_chroot()
         run = ["chroot", chroot]
-        self.cmd = run + ["/bin/sh", "-c", f"cd /root/pdj && exec /usr/bin/env LD_PRELOAD=/lib/rx3shim.so HOME=/root {gdb_env}./{binary} -a"]
+        self.cmd = run + ["/bin/sh", "-c", f"cd /root/pdj && exec /usr/bin/env {stems_env(chroot)} HOME=/root {gdb_env}./{binary} -a"]
         self.boot = Boot(chroot, lambda shim, *args: run + ["/usr/bin/env", "LD_PRELOAD=" + shim, *args])
 
     def _prepare_chroot(self):
@@ -1902,7 +1925,8 @@ class WebSocket:
                     return b"".join(parts).decode("utf-8", "replace")
 
 
-ASSETS = {"/rt-worker.js": ("rt-worker.js", "text/javascript; charset=utf-8"),
+ASSETS = {"/midi-sb2.js": ("midi-sb2.js", "text/javascript; charset=utf-8"),
+          "/rt-worker.js": ("rt-worker.js", "text/javascript; charset=utf-8"),
           "/audio-worklet.js": ("audio-worklet.js", "text/javascript; charset=utf-8"),
           "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/logos.js": ("logos.js", "text/javascript; charset=utf-8"),
@@ -2226,8 +2250,8 @@ def make_handler(player, screen, control, touch, audio, usb, jog, panel, rt, pc,
                     return settings.set_hotcue(req["hotcue_color"])
                 if "quantize_off" in req:
                     return settings.set_quantize_off(bool(req["quantize_off"]))
-                if "wave_3band" in req:
-                    return settings.set_wave(bool(req["wave_3band"]))
+                if "wave" in req:
+                    return settings.set_wave(str(req["wave"]))
                 raise ValueError("unknown option")
             if path == "/api/power":
                 if not isinstance(req.get("on"), bool):

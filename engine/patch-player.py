@@ -51,6 +51,7 @@ expect = {
     0x42318:  0xe30932d0,                        # movw r3, #0x92d0 (_rtc_addr)
     0x42330:  0xe30932d0,                        # movw r3, #0x92d0 (_rtc_addr)
     0x1a3ab8: 0xe3003801,                        # movw r3, #0x0801
+    0x1d192c: 0xe30135cc,                        # movw r3, #0x15cc  (image ids, for the stems tabs)
     0x1a3ac0: 0xe3403020,                        # movt r3, #0x0020  -> DSPF_RGB16
     0x28ac8:  0xe92d4030,                        # push {r4, r5, lr}
     0x3c6654: branch(0x3c6654, 0x3c3134, True),  # bl board_is_rev
@@ -82,6 +83,7 @@ words(0x42330, 0xe92d4010, branch(0x42334, 0x4234c, True),   # push {r4,lr}; bl 
 put(0x443454, b"debug\0")
 words(0x1a3ab8, 0xe3003c03)                                  # movw r3, #0x0c03
 words(0x1a3ac0, 0xe3403040)                                  # movt r3, #0x0040 -> DSPF_RGB32
+words(0x1d192c, 0xe30136a5)                                  # movw r3, #0x16a5: private image ids (rx3-toolkit)
 words(0x28ac8, 0xe12fff1e)                                   # bx lr
 words(0x3c6654, 0xe3a00001)                                  # mov r0, #1
 words(0x1a6844, 0xe3530a03)                                  # cmp r3, #12288

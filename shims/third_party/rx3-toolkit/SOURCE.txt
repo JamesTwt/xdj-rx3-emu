@@ -1,0 +1,1 @@
+From https://github.com/Tratosca/rx3-toolkit commit 7d4d889, MPL-2.0 (LICENSE here). Change: core/rx3_core_hook.c also accepts the emulator's player, rbp-pi.
